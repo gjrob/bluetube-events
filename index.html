@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BlueTubeTV Live Event</title>
+<style>
+  :root{
+    --bg1:#0a0e27; --bg2:#1a237e; --bg3:#0f172a;
+    --card:#0b102b; --accent:#2563eb; --accent2:#1d4ed8;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    background:
+      radial-gradient(1200px 700px at 15% 10%, rgba(37,99,235,.25), transparent 55%),
+      radial-gradient(1200px 700px at 85% 90%, rgba(37,99,235,.18), transparent 55%),
+      linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 50%, var(--bg3) 100%);
+    color:#fff; text-align:center;
+  }
+  header{ padding:24px 16px; font-size:clamp(22px,3vw,34px); font-weight:800; letter-spacing:.3px }
+  .video-container{
+    max-width:1000px; margin:16px auto; background:#000; border-radius:16px; overflow:hidden;
+    box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  iframe{ width:100%; height:540px; border:0 }
+  @media (max-width:720px){ iframe{ height:58vw } }
+
+  .notice{max-width:1000px;margin:8px auto 0;opacity:.8;font-size:.95rem}
+
+  .buttons{ margin:26px auto 10px; display:flex; gap:16px; justify-content:center; flex-wrap:wrap }
+  .buttons a{
+    display:inline-flex; align-items:center; gap:.6rem; padding:14px 22px;
+    background:var(--accent); color:#fff; text-decoration:none; border-radius:10px; font-weight:800;
+    box-shadow:0 6px 18px rgba(37,99,235,.35); transition:transform .12s ease, background .12s ease;
+  }
+  .buttons a:hover{ background:var(--accent2); transform:translateY(-1px) }
+  .buttons a:focus{ outline:3px solid #93c5fd; outline-offset:2px }
+
+  /* Sponsors */
+  .sponsor-wrap{ margin:34px auto 10px; max-width:1100px; padding:0 14px }
+  .sponsor-card{
+    background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+    border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:14px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.02), 0 8px 26px rgba(0,0,0,.25);
+  }
+  .sponsor-title{
+    font-weight:900; text-transform:uppercase; letter-spacing:.18em; opacity:.9;
+    font-size:12px; margin:0 0 10px 6px; text-align:left;
+  }
+
+  .sponsor-strip{
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));
+    gap:14px; align-items:center;
+  }
+  .tile{
+    background:#0b1436; border:1px solid rgba(255,255,255,.06); border-radius:12px;
+    padding:10px; display:flex; align-items:center; justify-content:center; min-height:78px; overflow:hidden;
+  }
+
+  /* Carousel */
+  .carousel-shell{ margin-top:14px; border:1px dashed rgba(255,255,255,.08); border-radius:12px; overflow:hidden; background:#0c1333 }
+  .carousel-track{ display:flex; gap:34px; padding:14px; width:max-content; animation:scrollX 28s linear infinite }
+  .carousel-shell:hover .carousel-track{ animation-play-state:paused }
+  .carousel-item{ flex:0 0 auto; opacity:.95; transition:transform .12s ease, opacity .12s ease }
+  .carousel-item:hover{ transform:translateY(-1px); opacity:1 }
+  @keyframes scrollX{ 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+
+  footer{ margin:28px 0 40px; font-size:.95rem; opacity:.75 }
+  /* SVG logo baseline */
+  svg.logo{ width:160px; height:42px }
+  .word{ font-weight:800; letter-spacing:.5px; fill:#e5ecff }
+  .sub{ font-weight:700; font-size:9px; fill:#a6b7ff }
+  .badge{ fill:#1e2a63 }
+  .bar{ fill:#2d3f9e }
+</style>
+</head>
+<script src="https://unpkg.com/ethers@6.13.2/dist/ethers.min.js"></script>
+<script>
+(async () => {
+  // ====== CONFIG ======
+  // A) Simple: send native ETH straight to your receiving wallet:
+  const RECEIVER_EOA = "0xFAe3D0fD9A4A545b0AEF58a57AC47Eb30A769E6c"; // TODO: put your wallet
+
+  // B) Contract call (optional): put your Sepolia contract + ABI + function name:
+  const CONTRACT_ADDR = "0xD699d61Ce1554d4f7ef4b853283845F354f8a9Db"; // from your screenshot
+  const CONTRACT_ABI = []; // TODO: paste ABI after you verify contract on Etherscan
+  const CONTRACT_METHOD = "tip"; // example method if your contract has one
+  const USE_CONTRACT = false; // set true if you add ABI + method
+
+  // ====== UI HOOKS ======
+  const header = document.querySelector('header');
+  const btnRow = document.querySelector('.buttons');
+
+  // Build wallet UI
+  const walletBox = document.createElement('div');
+  walletBox.style.margin = "16px auto";
+  walletBox.style.display = "flex";
+  walletBox.style.gap = "12px";
+  walletBox.style.justifyContent = "center";
+  walletBox.style.flexWrap = "wrap";
+
+  const connectBtn = document.createElement('button');
+  connectBtn.textContent = "🔗 Connect Wallet";
+  Object.assign(connectBtn.style, {
+    padding:"12px 18px", borderRadius:"10px", border:"0",
+    fontWeight:"800", background:"#22c55e", color:"#051018",
+    cursor:"pointer", boxShadow:"0 6px 18px rgba(34,197,94,.35)"
+  });
+
+  const statusTag = document.createElement('span');
+  statusTag.textContent = "Wallet: Not connected";
+  statusTag.style.opacity = ".8";
+
+  const tipBtn = document.createElement('button');
+  tipBtn.textContent = "⛽ On-chain Tip (0.001 ETH)";
+  Object.assign(tipBtn.style, {
+    padding:"12px 18px", borderRadius:"10px", border:"0",
+    fontWeight:"800", background:"#f59e0b", color:"#0a0e27",
+    cursor:"pointer", boxShadow:"0 6px 18px rgba(245,158,11,.35)"
+  });
+  tipBtn.disabled = true;
+
+  walletBox.append(connectBtn, tipBtn, statusTag);
+  btnRow.after(walletBox);
+
+  // ====== HELPERS ======
+  const fmt = (addr) => addr ? (addr.slice(0,6)+"…"+addr.slice(-4)) : "";
+  const NETWORKS = {
+    1: "Ethereum Mainnet",
+    11155111: "Sepolia",
+    137: "Polygon",
+    8453: "Base",
+  };
+
+  let provider, signer, account, chainId;
+
+  async function updateStatus() {
+    statusTag.textContent = account
+      ? `Wallet: ${fmt(account)} · ${NETWORKS[chainId] || ("Chain "+chainId)}`
+      : "Wallet: Not connected";
+  }
+
+  async function connect() {
+    if (!window.ethereum) {
+      alert("No wallet detected. Install MetaMask or a compatible wallet.");
+      return;
+    }
+    provider = new ethers.BrowserProvider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    signer = await provider.getSigner();
+    account = await signer.getAddress();
+    const net = await provider.getNetwork();
+    chainId = Number(net.chainId);
+
+    // Suggest Sepolia if not on a known chain you want
+    if (chainId !== 11155111) {
+      // Optional: request network switch
+      // await window.ethereum.request({
+      //   method: 'wallet_switchEthereumChain',
+      //   params: [{ chainId: '0xaa36a7' }], // Sepolia
+      // });
+    }
+
+    tipBtn.disabled = false;
+    await updateStatus();
+
+    // React to changes
+    window.ethereum.on?.('accountsChanged', async (accs) => {
+      account = accs?.[0] || null;
+      signer = account ? await provider.getSigner() : null;
+      tipBtn.disabled = !account;
+      await updateStatus();
+    });
+    window.ethereum.on?.('chainChanged', async (_chainIdHex) => {
+      const net = await provider.getNetwork();
+      chainId = Number(net.chainId);
+      await updateStatus();
+    });
+  }
+
+  async function sendOnchainTip() {
+    if (!signer) return;
+
+    try {
+      if (USE_CONTRACT && CONTRACT_ABI.length) {
+        // Contract method tip (example)
+        const c = new ethers.Contract(CONTRACT_ADDR, CONTRACT_ABI, signer);
+        const tx = await c[CONTRACT_METHOD]({
+          // value is optional if your function is payable; remove if not needed
+          value: ethers.parseEther("0.001")
+        });
+        statusTag.textContent = "Tx pending: " + tx.hash.slice(0,12) + "…";
+        await tx.wait();
+        statusTag.textContent = "✅ Tip confirmed!";
+      } else {
+        // Simple native transfer to EOA or payable fallback
+        const tx = await signer.sendTransaction({
+          to: RECEIVER_EOA,
+          value: ethers.parseEther("0.001")
+        });
+        statusTag.textContent = "Tx pending: " + tx.hash.slice(0,12) + "…";
+        await tx.wait();
+        statusTag.textContent = "✅ Tip confirmed!";
+      }
+    } catch (err) {
+      console.error(err);
+      alert((err && err.shortMessage) || (err && err.message) || "Transaction failed.");
+    }
+  }
+
+  connectBtn.addEventListener('click', connect);
+  tipBtn.addEventListener('click', sendOnchainTip);
+  await updateStatus();
+})();
+const amountInput = document.createElement('input');
+amountInput.type = 'number'; amountInput.min = '0'; amountInput.step = '0.0001';
+amountInput.placeholder = 'Amount (ETH)'; amountInput.style.padding = '12px';
+walletBox.insertBefore(amountInput, tipBtn);
+
+async function sendOnchainTip() {
+  const amt = amountInput.value && Number(amountInput.value) > 0 ? amountInput.value : "0.001";
+  // then use ethers.parseEther(amt) where we send value
+}
+</script>
+
+<body>
+  <header>🎥 BlueTubeTV Live Event</header>
+<div style="
+  background: linear-gradient(90deg, #b91c1c, #ffffff, #2563eb);
+  color: #0f172a;
+  font-size: 1.5rem;
+  font-weight: bold;
+  padding: 14px;
+  text-align: center;
+  border-radius: 10px;
+  margin: 20px auto;
+  max-width: 920px;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+">
+  <span style="font-size: 1.8rem;">🇺🇸</span>
+  <span>Mayor Saffo for Mayor</span>
+  <span style="font-size: 1.8rem;">🇺🇸</span>
+</div>
+
+
+  <div class="video-container" role="region" aria-label="Live stream player">
+    <iframe src="https://lvpr.tv/?v=ad76frkwhwm0qd0p" allowfullscreen title="BlueTubeTV Livepeer Player"></iframe>
+  </div>
+
+  <p class="notice">If the player stalls, refresh the page after starting your OBS stream. The HLS ladder can take a few seconds to warm up.</p>
+
+  <div class="buttons" aria-label="Tip buttons">
+    <a href="https://buy.stripe.com/fZudR9clfcK33BXas4abK07" target="_blank" rel="noopener">💳 Tip with Stripe</a>
+    <a href="https://paypal.me/garlanjrobinson" target="_blank" rel="noopener">💰 Tip with PayPal</a>
+  </div>
+
+  <!-- SPONSORS -->
+  <section class="sponsor-wrap" aria-label="Sponsors">
+    <div class="sponsor-card">
+      <p class="sponsor-title">Partners & Sponsors (Demo Marks)</p>
+
+      <!-- Static banner strip -->
+      <div class="sponsor-strip">
+        <div class="tile" title="Harris Teeter (Demo)">
+          <!-- Demo SVG -->
+          <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="Harris Teeter demo">
+            <rect class="badge" x="0" y="0" width="200" height="52" rx="8"></rect>
+            <rect class="bar" x="0" y="40" width="200" height="12"></rect>
+            <text x="12" y="28" class="word" font-size="18">Harris Teeter</text>
+            <text x="12" y="49" class="sub">DEMO</text>
+          </svg>
+        </div>
+        <div class="tile" title="Live Oak Bank (Demo)">
+          <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="Live Oak Bank demo">
+            <rect class="badge" x="0" y="0" width="200" height="52" rx="8"></rect>
+            <rect class="bar" x="0" y="40" width="200" height="12"></rect>
+            <text x="12" y="28" class="word" font-size="18">Live Oak Bank</text>
+            <text x="12" y="49" class="sub">DEMO</text>
+          </svg>
+        </div>
+        <div class="tile" title="Bank of America (Demo)">
+          <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="Bank of America demo">
+            <rect class="badge" x="0" y="0" width="200" height="52" rx="8"></rect>
+            <rect class="bar" x="0" y="40" width="200" height="12"></rect>
+            <text x="12" y="28" class="word" font-size="18">Bank of America</text>
+            <text x="12" y="49" class="sub">DEMO</text>
+          </svg>
+        </div>
+        <div class="tile" title="PNC Bank (Demo)">
+          <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="PNC Bank demo">
+            <rect class="badge" x="0" y="0" width="200" height="52" rx="8"></rect>
+            <rect class="bar" x="0" y="40" width="200" height="12"></rect>
+            <text x="12" y="28" class="word" font-size="18">PNC Bank</text>
+            <text x="12" y="49" class="sub">DEMO</text>
+          </svg>
+        </div>
+        <div class="tile" title="State Farm (Demo)">
+          <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="State Farm demo">
+            <rect class="badge" x="0" y="0" width="200" height="52" rx="8"></rect>
+            <rect class="bar" x="0" y="40" width="200" height="12"></rect>
+            <text x="12" y="28" class="word" font-size="18">State Farm</text>
+            <text x="12" y="49" class="sub">DEMO</text>
+          </svg>
+        </div>
+        <div class="tile" title="Starbucks (Demo)">
+          <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="Starbucks demo">
+            <rect class="badge" x="0" y="0" width="200" height="52" rx="8"></rect>
+            <rect class="bar" x="0" y="40" width="200" height="12"></rect>
+            <text x="12" y="28" class="word" font-size="18">Starbucks</text>
+            <text x="12" y="49" class="sub">DEMO</text>
+          </svg>
+        </div>
+        <div class="tile" title="Vigilant Coffee (Demo)">
+          <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="Vigilant Coffee demo">
+            <rect class="badge" x="0" y="0" width="200" height="52" rx="8"></rect>
+            <rect class="bar" x="0" y="40" width="200" height="12"></rect>
+            <text x="12" y="28" class="word" font-size="18">Vigilant Coffee</text>
+            <text x="12" y="49" class="sub">DEMO</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Auto-scrolling carousel (duplicated set for seamless loop) -->
+      <div class="carousel-shell" aria-label="Rotating sponsor carousel">
+        <div class="carousel-track">
+          <!-- set 1 -->
+          <div class="carousel-item" aria-hidden="false">
+            <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="Harris Teeter demo">
+              <rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect>
+              <text x="12" y="28" class="word" font-size="18">Harris Teeter</text><text x="12" y="49" class="sub">DEMO</text>
+            </svg>
+          </div>
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="Live Oak Bank demo">
+              <rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect>
+              <text x="12" y="28" class="word" font-size="18">Live Oak Bank</text><text x="12" y="49" class="sub">DEMO</text>
+            </svg>
+          </div>
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="Bank of America demo">
+              <rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect>
+              <text x="12" y="28" class="word" font-size="18">Bank of America</text><text x="12" y="49" class="sub">DEMO</text>
+            </svg>
+          </div>
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="PNC Bank demo">
+              <rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect>
+              <text x="12" y="28" class="word" font-size="18">PNC Bank</text><text x="12" y="49" class="sub">DEMO</text>
+            </svg>
+          </div>
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="State Farm demo">
+              <rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect>
+              <text x="12" y="28" class="word" font-size="18">State Farm</text><text x="12" y="49" class="sub">DEMO</text>
+            </svg>
+          </div>
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="Starbucks demo">
+              <rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect>
+              <text x="12" y="28" class="word" font-size="18">Starbucks</text><text x="12" y="49" class="sub">DEMO</text>
+            </svg>
+          </div>
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52" role="img" aria-label="Vigilant Coffee demo">
+              <rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect>
+              <text x="12" y="28" class="word" font-size="18">Vigilant Coffee</text><text x="12" y="49" class="sub">DEMO</text>
+            </svg>
+          </div>
+
+          <!-- set 2 duplicate -->
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52"><rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect><text x="12" y="28" class="word" font-size="18">Harris Teeter</text><text x="12" y="49" class="sub">DEMO</text></svg>
+          </div>
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52"><rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect><text x="12" y="28" class="word" font-size="18">Live Oak Bank</text><text x="12" y="49" class="sub">DEMO</text></svg>
+          </div>
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52"><rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect><text x="12" y="28" class="word" font-size="18">Bank of America</text><text x="12" y="49" class="sub">DEMO</text></svg>
+          </div>
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52"><rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect><text x="12" y="28" class="word" font-size="18">PNC Bank</text><text x="12" y="49" class="sub">DEMO</text></svg>
+          </div>
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52"><rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect><text x="12" y="28" class="word" font-size="18">State Farm</text><text x="12" y="49" class="sub">DEMO</text></svg>
+          </div>
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52"><rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect><text x="12" y="28" class="word" font-size="18">Starbucks</text><text x="12" y="49" class="sub">DEMO</text></svg>
+          </div>
+          <div class="carousel-item">
+            <svg class="logo" viewBox="0 0 200 52"><rect class="badge" width="200" height="52" rx="8"></rect><rect class="bar" y="40" width="200" height="12"></rect><text x="12" y="28" class="word" font-size="18">Vigilant Coffee</text><text x="12" y="49" class="sub">DEMO</text></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>Powered by BlueTubeTV · keep the signal clean, keep the hustle mean 🌊</footer>
+</body>
+</html>

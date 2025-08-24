@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>BlueTubeTV • Live Event</title>
+  <meta name="description" content="BlueTubeTV — Live via Livepeer with tips & sponsors" />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/video.js/8.6.1/video-js.min.css" />
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/video.js/8.6.1/video.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/videojs-contrib-hls/5.15.0/videojs-contrib-hls.min.js"></script>
+  <style>
+    :root{
+      --bg1:#051e3a;
+      --bg2:#0b3b7a;
+      --accent:#ffd84d;
+      --ink:#e8f0ff;
+      --muted:#a7bee8;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      color:var(--ink);
+      font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      background:
+        radial-gradient(900px 700px at 10% 10%, rgba(10,167,255,.28), transparent 60%),
+        radial-gradient(900px 700px at 90% 85%, rgba(10,167,255,.18), transparent 60%),
+        linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 60%, #071732 100%);
+    }
+    .wrap{max-width:1150px;margin:0 auto;padding:28px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .brand h1{font-size:22px;margin:0}
+    .badge{padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);font-size:12px;color:var(--muted);backdrop-filter:blur(6px)}
+    .card{
+      background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:22px;
+      box-shadow:0 20px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+      overflow:hidden;
+    }
+    .stage .video-js{width:100%;height:62vh;min-height:360px;background:#000;border-radius:18px}
+    .lowerbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-top:1px solid rgba(255,255,255,.08)}
+    .sponsors{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .sponsors img{height:30px;opacity:.95}
+    .cta{display:flex;gap:10px;align-items:center}
+    .btn{background:var(--accent);color:#2b1a00;padding:10px 16px;border-radius:999px;font-weight:800;cursor:pointer}
+    .btn.secondary{background:transparent;color:var(--ink);border:1px solid rgba(255,255,255,.22)}
+    .legend{margin:18px 4px;color:var(--muted);font-size:13px}
+    .grid{display:grid;grid-template-columns:1fr;gap:16px}
+    @media(min-width:980px){.grid{grid-template-columns:1fr 340px} .stage .video-js{height:68vh}}
+    .chatbox{height:68vh;min-height:320px;width:100%;border:0}
+    .marquee{white-space:nowrap;overflow:hidden}
+    .marquee span{display:inline-block;padding-left:100%;animation:scroll 22s linear infinite}
+    @keyframes scroll{0%{transform:translateX(0)}100%{transform:translateX(-100%)}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#0aa7ff" stroke-width="2"/><circle cx="12" cy="12" r="5" stroke="#0aa7ff" stroke-width="2"/></svg>
+        <h1>BlueTubeTV • Live Event</h1>
+      </div>
+      <div class="badge">200-View Target</div>
+    </header>
+    <div class="grid">
+      <div class="card stage">
+        <video id="player" class="video-js vjs-default-skin" controls preload="auto" playsinline></video>
+        <div class="lowerbar">
+          <div class="sponsors" id="sponsorStrip"><img src="https://dummyimage.com/140x40/0ea5e9/ffffff&text=Sponsor+A"/><img src="https://dummyimage.com/140x40/22c55e/ffffff&text=Sponsor+B"/><img src="https://dummyimage.com/140x40/f97316/ffffff&text=Sponsor+C"/></div>
+          <div class="cta">
+          <a class="btn" id="tipBtn"
+   href="https://buy.stripe.com/fZudR9clfcK33BXas4abK07"
+   target="_blank" rel="noopener">
+  Tip / Donate
+</a>
+            <a class="btn secondary" id="paypalBtn" href="https://paypal.me/garlanjrobinson" target="_blank">PayPal</a>
+            <button class="btn secondary" id="shareBtn">Share Link</button>
+          </div>
+        </div>
+      </div>
+      <aside class="card chat"><iframe class="chatbox" src="https://www3.cbox.ws/box/?boxid=3540012&boxtag=demo" title="Chat"></iframe></aside>
+    </div>
+    <p class="legend"><strong>Now Live:</strong> <span id="eventTitle">Tonight 7:00 PM</span> · <span class="marquee"><span>Shout-outs every 15 minutes • Tip to get your message read on stream • Follow @BlueTubeTV.live</span></span></p>
+  </div>
+  <script>
+    const CONFIG = {
+      live_hls: "https://livepeercdn.studio/hls/ad76frkwhwm0qd0p/index.m3u8",
+      tipLink: "https://buy.stripe.com/fZudR9clfcK33BXas4abK07",
+      paypalLink: "https://paypal.me/garlanjrobinson"
+    };
+    const player = videojs("player",{autoplay:true,controls:true,preload:"auto",fluid:true,html5:{hls:{overrideNative:true}}});
+    player.src({src:CONFIG.live_hls,type:"application/x-mpegURL"});
+    document.getElementById("tipBtn").onclick = () => window.open(CONFIG.tipLink,"_blank");
+    document.getElementById("shareBtn").onclick = async () => { try{await navigator.clipboard.writeText(location.href); alert("Link copied")}catch{prompt("Copy it:",location.href)}; };
+  </script>
+</body>
+</html>
